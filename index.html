@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>지오메트리 대쉬 - 523단 점프!</title>
+    <style>
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background-color: #2c3e50;
+            color: white;
+            font-family: sans-serif;
+            margin-top: 50px;
+        }
+        canvas {
+            background-color: #34495e; /* 배경색 */
+            box-shadow: 0 0 15px rgba(0,0,0,0.8);
+            border-bottom: 5px solid #ecf0f1; /* 바닥 선 */
+            border-radius: 5px;
+        }
+        p {
+            font-size: 16px;
+            margin: 5px 0;
+        }
+        .highlight {
+            color: #f1c40f;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>지오메트리 대쉬 <span class="highlight">(523단 점프)</span></h1>
+    <p>스페이스바(Space) 또는 위쪽 화살표(⬆️)를 눌러 점프하세요!</p>
+    <p>현재 남은 점프 횟수: <span id="jumpCount" class="highlight">523</span> / 523</p>
+    <p>점수: <span id="score">0</span></p>
+    <canvas id="gameCanvas" width="600" height="300"></canvas>
+
+    <script>
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+        const scoreElement = document.getElementById("score");
+        const jumpCountElement = document.getElementById("jumpCount");
+
+        // 게임 상태 변수
+        let score = 0;
+        let gameActive = true;
+        let frameCount = 0;
+        let gameSpeed = 5;
+
+        // 플레이어 (네모)
+        const player = {
+            x: 50,
+            y: 250,
+            size: 30,
+            velocityY: 0,
+            gravity: 0.6,
+            jumpPower: -10,
+            jumpsLeft: 523, // 🌟 523단 점프 설정
+            maxJumps: 523
+        };
+
+        const groundY = 270; // 바닥 높이
+        const obstacles = [];
+
+        // 키보드 조작 (점프)
+        document.addEventListener("keydown", (e) => {
+            if (e.code === "Space" || e.code === "ArrowUp") {
+                if (gameActive && player.jumpsLeft > 0) {
+                    player.velocityY = player.jumpPower;
+                    player.jumpsLeft--;
+                    jumpCountElement.innerText = player.jumpsLeft;
+                }
+            }
+        });
+
+        // 플레이어 그리기 및 물리 로직
+        function handlePlayer() {
+            // 중력 적용
+            player.velocityY += player.gravity;
+            player.y += player.velocityY;
+
+            // 바닥 충돌 체크
+            if (player.y + player.size >= groundY) {
+                player.y = groundY - player.size;
+                player.velocityY = 0;
+                
+                // 바닥에 닿으면 점프 횟수 리셋
+                if (player.jumpsLeft !== player.maxJumps) {
+                    player.jumpsLeft = player.maxJumps;
+                    jumpCountElement.innerText = player.jumpsLeft;
+                }
+            }
+
+            // 플레이어(네모) 그리기
+            ctx.fillStyle = "#f1c40f"; // 노란색 플레이어
+            ctx.fillRect(player.x, player.y, player.size, player.size);
+            ctx.strokeStyle = "#e67e22";
+            ctx.lineWidth = 2;
+            ctx.strokeRect(player.x, player.y, player.size, player.size);
+        }
+
+        // 장애물 생성 및 이동
+        function handleObstacles() {
+            // 장애물 생성 (가시 모양 대신 직관적인 네모/직사각형 사용)
+            if (frameCount % 80 === 0) {
+                let obsHeight = 30 + Math.random() * 40; // 높이 랜덤
+                obstacles.push({
+                    x: canvas.width,
+                    y: groundY - obsHeight,
+                    width: 20 + Math.random() * 20, // 너비 랜덤
+                    height: obsHeight
+                });
+            }
+
+            for (let i = obstacles.length - 1; i >= 0; i--) {
+                obstacles[i].x -= gameSpeed;
+
+                // 장애물 그리기 (빨간색)
+                ctx.fillStyle = "#e74c3c";
+                ctx.fillRect(obstacles[i].x, obstacles[i].y, obstacles[i].width, obstacles[i].height);
+
+                // 화면 밖으로 나간 장애물 제거 및 점수 증가
+                if (obstacles[i].x + obstacles[i].width < 0) {
+                    obstacles.splice(i, 1);
+                    score += 10;
+                    scoreElement.innerText = score;
+                    
+                    // 점수가 오르면 게임 속도 살짝 증가
+                    if (score % 50 === 0) gameSpeed += 0.5;
+                }
+            }
+        }
+
+        // 충돌 감지 (AABB)
+        function detectCollision() {
+            obstacles.forEach(obs => {
+                if (
+                    player.x < obs.x + obs.width &&
+                    player.x + player.size > obs.x &&
+                    player.y < obs.y + obs.height &&
+                    player.y + player.size > obs.y
+                ) {
+                    gameActive = false; // 충돌 시 게임 오버
+                }
+            });
+        }
+
+        // 배경(바닥) 그리기
+        function drawBackground() {
+            ctx.fillStyle = "#2c3e50"; // 약간 어두운 바닥
+            ctx.fillRect(0, groundY, canvas.width, canvas.height - groundY);
+        }
+
+        // 메인 게임 루프
+        function update() {
+            if (!gameActive) {
+                alert("앗, 장애물에 부딪혔습니다!\n최종 점수: " + score + "\n새로고침(F5)을 눌러 다시 도전하세요.");
+                return;
+            }
+
+            // 캔버스 초기화
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            drawBackground();
+            handlePlayer();
+            handleObstacles();
+            detectCollision();
+
+            frameCount++;
+            requestAnimationFrame(update);
+        }
+
+        // 게임 시작
+        update();
+    </script>
+</body>
+</html>
